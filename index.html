@@ -1,0 +1,189 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>BriefReady: a brief that cites every line</title>
+<style>
+  :root {
+    --cream: #faf7f0;
+    --paper: #ffffff;
+    --ink: #23201c;
+    --muted: #6f6a61;
+    --line: #e6e0d4;
+    --teal: #2f6f6b;
+    --teal-soft: #e3efed;
+    --amber: #b4761f;
+    --amber-soft: #fbf0dc;
+    --rose: #a3423a;
+    --rose-soft: #fbe9e7;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    background: var(--cream);
+    color: var(--ink);
+    font: 16px/1.55 "Iowan Old Style", "Palatino Linotype", Palatino, Georgia, serif;
+  }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 32px 20px 64px; }
+  header h1 { font-size: 30px; margin: 0 0 6px; letter-spacing: -0.01em; }
+  header p { margin: 0 0 28px; color: var(--muted); max-width: 60ch; }
+  .grid { display: grid; grid-template-columns: 1fr 1fr; gap: 24px; align-items: start; }
+  @media (max-width: 860px) { .grid { grid-template-columns: 1fr; } }
+  .card {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 14px;
+    padding: 18px;
+  }
+  label { display: block; font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin-bottom: 8px; }
+  textarea {
+    width: 100%; min-height: 220px; resize: vertical;
+    border: 1px solid var(--line); border-radius: 10px; padding: 12px;
+    font: 15px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace;
+    color: var(--ink); background: #fdfcf9;
+  }
+  textarea:focus, button:focus-visible { outline: 2px solid var(--teal); outline-offset: 2px; }
+  .row { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 12px; }
+  button {
+    font: inherit; cursor: pointer; border-radius: 10px; padding: 10px 16px;
+    border: 1px solid var(--line); background: #fff; color: var(--ink);
+  }
+  button.primary { background: var(--teal); border-color: var(--teal); color: #fff; }
+  button.primary[disabled] { opacity: 0.6; cursor: default; }
+  .counts { display: flex; gap: 8px; flex-wrap: wrap; margin-bottom: 14px; }
+  .pill { font-size: 13px; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--line); }
+  .pill.confirmed { background: var(--teal-soft); border-color: #cfe2df; color: var(--teal); }
+  .pill.unclear { background: var(--amber-soft); border-color: #f0dcbb; color: var(--amber); }
+  .pill.missing { background: var(--rose-soft); border-color: #f2d5d1; color: var(--rose); }
+  .slot { padding: 12px 0; border-top: 1px solid var(--line); }
+  .slot:first-of-type { border-top: 0; }
+  .slot h3 { font-size: 15px; margin: 0 0 4px; display: flex; gap: 8px; align-items: baseline; flex-wrap: wrap; }
+  .slot .value { font-size: 15px; margin: 0 0 4px; }
+  .slot blockquote { margin: 6px 0 0; padding-left: 12px; border-left: 3px solid var(--line); color: var(--muted); font-size: 14px; }
+  .slot .q { margin: 6px 0 0; font-size: 14px; color: var(--amber); }
+  .risk { font-size: 11px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--rose); }
+  .empty { color: var(--muted); font-size: 15px; }
+  .error { color: var(--rose); font-size: 14px; margin-top: 10px; }
+  .foot { margin-top: 28px; color: var(--muted); font-size: 13px; }
+  h2.section { font-size: 15px; text-transform: uppercase; letter-spacing: 0.08em; color: var(--muted); margin: 22px 0 8px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>BriefReady</h1>
+    <p>A brief that cites every line. Paste a client's request exactly as it arrived. Every line you get back is either quoted from their words or asked back as a question. Nothing is invented.</p>
+  </header>
+
+  <div class="grid">
+    <section class="card">
+      <label for="request">The request, as it arrived</label>
+      <textarea id="request" placeholder="Paste the email, the WhatsApp thread, or your notes from the call. Keep it exactly as they wrote it."></textarea>
+      <div class="row">
+        <button class="primary" id="go">Make the brief</button>
+        <button id="example">Use an example</button>
+      </div>
+      <div class="error" id="error" hidden></div>
+    </section>
+
+    <section class="card" id="out">
+      <p class="empty" id="empty">Your brief will appear here.</p>
+      <div id="result" hidden></div>
+    </section>
+  </div>
+
+  <p class="foot">Built for BuildWithBold 2026. Requests are sent to a model to be read and are not stored by this app. You approve every line before it goes anywhere.</p>
+</div>
+
+<script>
+const EXAMPLE = `Hi, we need a website for our bakery. Something modern and clean, you know the sort of thing. We want people to be able to order cakes for pickup, and we'd like it up before the festival season. We can send you some photos but we don't have any text written. Budget is flexible, let's discuss.`;
+
+const el = (id) => document.getElementById(id);
+const requestEl = el('request');
+const goEl = el('go');
+const errorEl = el('error');
+const emptyEl = el('empty');
+const resultEl = el('result');
+
+el('example').addEventListener('click', () => {
+  requestEl.value = EXAMPLE;
+  requestEl.focus();
+});
+
+function esc(s) {
+  return String(s).replace(/[&<>"]/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c]));
+}
+
+function render(data) {
+  const c = data.counts;
+  const rows = data.slots.map((s) => {
+    const risk = s.status !== 'confirmed' && s.risk === 'high' ? '<span class="risk">scope risk</span>' : '';
+    const value = s.value ? `<p class="value">${esc(s.value)}</p>` : '';
+    const quote = s.quote ? `<blockquote>${esc(s.quote)}</blockquote>` : '';
+    const q = s.question ? `<p class="q">Ask: ${esc(s.question)}</p>` : '';
+    return `<div class="slot">
+      <h3>${esc(s.label)} <span class="pill ${s.status}">${s.status}</span> ${risk}</h3>
+      ${value}${quote}${q}
+    </div>`;
+  }).join('');
+
+  const questions = data.slots.filter((s) => s.question).map((s) => `- ${s.question}`).join('\n');
+
+  resultEl.innerHTML = `
+    <div class="counts">
+      <span class="pill confirmed">${c.confirmed} confirmed</span>
+      <span class="pill unclear">${c.unclear} unclear</span>
+      <span class="pill missing">${c.missing} missing</span>
+      ${data.highRiskOpen ? `<span class="pill missing">${data.highRiskOpen} scope risks</span>` : ''}
+    </div>
+    ${data.modelError ? `<p class="error">The model did not answer: ${esc(data.modelError)}</p>` : ''}
+    ${rows}
+    <h2 class="section">Questions to send back</h2>
+    <textarea id="questions" readonly style="min-height:160px">${esc(questions || 'Nothing to ask. Every slot is confirmed.')}</textarea>
+    <div class="row"><button id="copy">Copy the questions</button></div>
+  `;
+  emptyEl.hidden = true;
+  resultEl.hidden = false;
+
+  el('copy').addEventListener('click', async () => {
+    try {
+      await navigator.clipboard.writeText(el('questions').value);
+      el('copy').textContent = 'Copied';
+      setTimeout(() => { el('copy').textContent = 'Copy the questions'; }, 1600);
+    } catch (e) {
+      el('questions').select();
+    }
+  });
+}
+
+goEl.addEventListener('click', async () => {
+  const request = requestEl.value.trim();
+  errorEl.hidden = true;
+  if (request.length < 20) {
+    errorEl.textContent = 'Paste a longer request, at least a couple of sentences.';
+    errorEl.hidden = false;
+    return;
+  }
+  goEl.disabled = true;
+  goEl.textContent = 'Reading the request...';
+  try {
+    const res = await fetch('/api/extract', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ request })
+    });
+    const data = await res.json();
+    if (!res.ok) throw new Error(data.error || 'Something went wrong');
+    render(data);
+  } catch (e) {
+    errorEl.textContent = e.message;
+    errorEl.hidden = false;
+  } finally {
+    goEl.disabled = false;
+    goEl.textContent = 'Make the brief';
+  }
+});
+</script>
+</body>
+</html>

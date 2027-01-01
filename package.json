@@ -1,0 +1,13 @@
+{
+  "name": "briefready",
+  "version": "1.0.0",
+  "private": true,
+  "description": "A brief that cites every line. Turns a vague project request into a brief where every line is either quoted from the client or asked back as a question.",
+  "engines": {
+    "node": ">=18"
+  },
+  "scripts": {
+    "test": "node --test test/gates.test.js",
+    "dev": "vercel dev"
+  }
+}
